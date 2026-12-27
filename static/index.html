@@ -1,0 +1,35 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>AgentTeam</title><link rel=stylesheet href=/static/style.css>
+<header><h1>AgentTeam</h1><input id=who aria-label="Display name" value=Owner></header>
+<small id=health></small>
+<main><div><section><h2>Plan a milestone</h2><textarea id=goal placeholder="Build authentication, dashboard and AI assistant"></textarea><nav><small>Separate work items with commas or new lines.</small><button onclick="send('plan','',goal)">Create plan</button></nav></section>
+<nav><h2>Work queue</h2><mark id=count></mark></nav><div id=board></div></div>
+<div><section><h2>Team room</h2><textarea id=msg placeholder="Record a decision or share an update"></textarea><button onclick="send('chat','',msg)">Post message</button><aside id=feed></aside></section></div></main>
+<script>
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+async function send(op,id,field){
+ let text=field?.value||''
+ if(op==='approve' && !(text=prompt('Enter review findings or approval evidence')))return
+ if(op==='start'&&!confirm('Allow configured tools and tests to execute on the host?'))return
+ let r=await fetch('/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({op,id,text,name:who.value})})
+ if(!r.ok)return alert(new DOMParser().parseFromString(await r.text(),'text/html').body.textContent)
+ if(field)field.value=''
+ refresh()
+}
+let prev=''
+async function refresh(){
+ let raw=await (await fetch('/state')).text()
+ if(raw===prev)return
+ let {tasks,chat,workers,ready}=JSON.parse(raw)
+ health.textContent=ready?'Connected · '+workers.join(', '):'Planning only · configure repository, workers and test command to run'
+ count.textContent=tasks.filter(t=>t.status==='done').length+' / '+tasks.length+' verified or approved'
+ board.innerHTML=tasks.map(t=>{
+ let btn=(op,label=op)=>'<button onclick="send(\''+op+'\',\''+t.id+'\')">'+label+'</button>'
+ let op=({running:'cancel',queued:'cancel',paused:'resume',failed:'resume',waiting:'approve'})[t.status]
+ return (!t.deps.length?'<nav><b>'+esc(t.owner)+' · '+t.project+'</b>'+(t.status==='draft'?btn('start','Run plan'):'')+'</nav>':'')+
+ '<article><nav><b>'+esc(t.title)+'</b><mark>'+t.status+'</mark></nav><small>'+esc(t.agent||t.role)+' · '+t.id+' · after '+(t.deps.join(', ')||'start')+'</small><details><summary>Evidence & controls</summary><pre>'+esc([t.branch,t.commit,...t.evidence].filter(Boolean).join('\n'))+'</pre>'+(op?btn(op):'')+' '+btn('bridge','Request review')+' '+(t.review?btn('import','Import approved feedback'):'')+'</details></article>'
+ }).join('')||'<p>No milestones yet.</p>'
+ feed.innerHTML=chat.reverse().map(([time,m])=>'<p><small>'+time+'</small><br>'+esc(m)+'</p>').join('')
+ prev=raw
+}
+refresh();setInterval(refresh,2500)
+</script>
