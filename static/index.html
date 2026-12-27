@@ -22,11 +22,12 @@ async function refresh(){
  let {tasks,chat,workers,ready}=JSON.parse(raw)
  health.textContent=ready?'Connected · '+workers.join(', '):'Planning only · configure repository, workers and test command to run'
  count.textContent=tasks.filter(t=>t.status==='done').length+' / '+tasks.length+' verified or approved'
+ const expanded=new Set([...board.querySelectorAll("details[open]")].map(el=>el.id))
  board.innerHTML=tasks.map(t=>{
  let btn=(op,label=op)=>'<button onclick="send(\''+op+'\',\''+t.id+'\')">'+label+'</button>'
  let op=({running:'cancel',queued:'cancel',paused:'resume',failed:'resume',waiting:'approve'})[t.status]
  return (!t.deps.length?'<nav><b>'+esc(t.owner)+' · '+t.project+'</b>'+(t.status==='draft'?btn('start','Run plan'):'')+'</nav>':'')+
- '<article><nav><b>'+esc(t.title)+'</b><mark>'+t.status+'</mark></nav><small>'+esc(t.agent||t.role)+' · '+t.id+' · after '+(t.deps.join(', ')||'start')+'</small><details><summary>Evidence & controls</summary><pre>'+esc([t.branch,t.commit,...t.evidence].filter(Boolean).join('\n'))+'</pre>'+(op?btn(op):'')+' '+btn('bridge','Request review')+' '+(t.review?btn('import','Import approved feedback'):'')+'</details></article>'
+ '<article><nav><b>'+esc(t.title)+'</b><mark>'+t.status+'</mark></nav><small>'+esc(t.agent||t.role)+' · '+t.id+' · after '+(t.deps.join(', ')||'start')+'</small><details id="'+t.id+'" '+(expanded.has(t.id)?'open':'')+'><summary>Evidence & controls</summary><pre>'+esc([t.branch,t.commit,...t.evidence].filter(Boolean).join('\n'))+'</pre>'+(op?btn(op):'')+' '+btn('bridge','Request review')+' '+(t.review?btn('import','Import approved feedback'):'')+'</details></article>'
  }).join('')||'<p>No milestones yet.</p>'
  feed.innerHTML=chat.reverse().map(([time,m])=>'<p><small>'+time+'</small><br>'+esc(m)+'</p>').join('')
  prev=raw
