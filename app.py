@@ -20,6 +20,7 @@ tests = json.loads(os.getenv('TESTS','[]'))
 limit = int(os.getenv('ATTEMPTS','2'))
 budget = int(os.getenv('RUN_BUDGET','30'))
 port = int(os.getenv('PORT','8181'))
+bridge = os.getenv('BRIDGE','http://127.0.0.1:8182')
 
 def save(message):
     state['chat'].append([time.strftime('%F %T'),message])
@@ -94,15 +95,15 @@ def action():
             t['status']='done'
         elif op=='bridge':
             body=dict(task_id=t['id'],source=t['role'],context=json.dumps(t))
-            with urlopen(Request('http://127.0.0.1:8182/reviews',json.dumps(body).encode(),
+            with urlopen(Request(bridge+'/reviews',json.dumps(body).encode(),
                                  {'Content-Type':'application/json'}),timeout=4) as response:
                 t['review']=json.load(response)['id']
         elif op=='import' and t.get('review'):
-            with urlopen('http://127.0.0.1:8182/reviews/'+t['review'],timeout=4) as response:
+            with urlopen(bridge+'/reviews/'+t['review'],timeout=4) as response:
                 feedback=json.load(response)
             if feedback['status']!='approved' or t.get('imported')==t['review']: abort(409)
             text=feedback['response']
-            plan(text,t['owner'])
+            plan('\n'.join(feedback.get('recommendations',[text])),t['owner'])
             t['imported']=t['review']
         else: abort(409,'Invalid transition or exhausted attempt limit')
         save(f"{name} · {op} {t['id']} {text}")
